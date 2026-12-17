@@ -19,18 +19,23 @@ public partial class SettingsViewModel : ViewModelBase
     public partial double IdlePromptThresholdSeconds { get; set; }
 
     [ObservableProperty]
+    public partial bool LaunchAtLoginEnabled { get; set; }
+
+    [ObservableProperty]
     public partial string NewExcludedApp { get; set; } = "";
 
     public ObservableCollection<string> ExcludedApps { get; } = new();
 
     public SettingsViewModel()
     {
+        LaunchAtLoginEnabled = LaunchAtLogin.IsEnabled;
         IdleThresholdSeconds = _settings.IdleThresholdSeconds;
         IdlePromptEnabled = _settings.IdlePromptEnabled;
         IdlePromptThresholdSeconds = _settings.IdlePromptThresholdSeconds;
         foreach (var app in _settings.ExcludedApps) ExcludedApps.Add(app);
     }
 
+    partial void OnLaunchAtLoginEnabledChanged(bool value) { LaunchAtLogin.SetEnabled(value); }
     partial void OnIdleThresholdSecondsChanged(double value) { _settings.IdleThresholdSeconds = value; _settings.Save(); }
     partial void OnIdlePromptEnabledChanged(bool value) { _settings.IdlePromptEnabled = value; _settings.Save(); }
     partial void OnIdlePromptThresholdSecondsChanged(double value) { _settings.IdlePromptThresholdSeconds = value; _settings.Save(); }

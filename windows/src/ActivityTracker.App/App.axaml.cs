@@ -34,6 +34,8 @@ public partial class App : Application
             // Close()'d — see each window's OnClosing override).
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
+            LaunchAtLogin.ApplyDefaultOnFirstLaunch();
+
             SetupTrayIcon(desktop);
 
             TrackingCoordinator.Shared.StatusChanged += OnStatusChanged;

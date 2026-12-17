@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // silently no-op'ing until the user finds the app in Settings themselves).
         WindowTitleTracker.requestAccessibilityPermissionIfNeeded()
 
+        LaunchAtLogin.applyDefaultOnFirstLaunch()
+
         menuBarController.setup()
         TrackingCoordinator.shared.start()
 

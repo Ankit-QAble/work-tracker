@@ -53,9 +53,27 @@ struct SettingsView: View {
 
 private struct GeneralSettingsPane: View {
     @ObservedObject private var settings = AppSettings.shared
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "Startup", systemImage: "power")
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle("Launch ActivityTracker at login", isOn: Binding(
+                    get: { launchAtLogin },
+                    set: { newValue in
+                        LaunchAtLogin.setEnabled(newValue)
+                        launchAtLogin = LaunchAtLogin.isEnabled
+                    }
+                ))
+                .toggleStyle(.switch)
+                Text("Starts tracking automatically when you log in to your Mac, so you never have to remember to open it.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
+            .card()
+            .onAppear { launchAtLogin = LaunchAtLogin.isEnabled }
+
             SectionHeader(title: "Idle Detection", systemImage: "moon.zzz")
             VStack(alignment: .leading, spacing: 10) {
                 Text("Tracking auto-pauses after this much time with no keyboard/mouse activity, and logs the gap as idle time.")

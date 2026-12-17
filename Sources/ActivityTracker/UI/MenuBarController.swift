@@ -34,6 +34,8 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSWindowDelegate {
     private let summaryItem = NSMenuItem()
     private let statusLabelItem = NSMenuItem()
     private let pauseResumeItem = NSMenuItem()
+    private let recordItem = NSMenuItem()
+    private var isRecordingMeeting = false
 
     func setup() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -54,6 +56,12 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSWindowDelegate {
         pauseResumeItem.target = self
         pauseResumeItem.action = #selector(togglePause)
         menu.addItem(pauseResumeItem)
+
+        recordItem.title = "Record Meeting"
+        recordItem.image = NSImage(systemSymbolName: "record.circle", accessibilityDescription: nil)
+        recordItem.target = self
+        recordItem.action = #selector(toggleMeetingRecording)
+        menu.addItem(recordItem)
 
         let dashboardItem = NSMenuItem(title: "Open Dashboard…", action: #selector(openDashboard), keyEquivalent: "d")
         dashboardItem.image = NSImage(systemSymbolName: "chart.bar.doc.horizontal", accessibilityDescription: nil)
@@ -92,6 +100,33 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSWindowDelegate {
             }
             .store(in: &cancellables)
 
+        MeetingNotes.shared.$state
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                guard let self else { return }
+                switch state {
+                case .idle:
+                    self.isRecordingMeeting = false
+                    self.recordItem.title = "Record Meeting"
+                    self.recordItem.isEnabled = true
+                case .recording:
+                    self.isRecordingMeeting = true
+                    self.recordItem.title = "Stop Recording & Create Minutes"
+                    self.recordItem.isEnabled = true
+                case .processing(let step):
+                    self.isRecordingMeeting = false
+                    self.recordItem.title = step
+                    self.recordItem.isEnabled = false
+                }
+                self.updateIcon(for: TrackingCoordinator.shared.status)
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.addObserver(forName: .showMeetingNotes, object: nil, queue: .main) { [weak self] _ in
+            SettingsRouter.openMeetings = true
+            self?.openSettings()
+        }
+
         refreshSummary()
         summaryRefreshTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             self?.refreshSummary()
@@ -129,13 +164,24 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSWindowDelegate {
         }
         guard let button = statusItem.button else { return }
 
-        let attributed = NSAttributedString(
+        let attributed = NSMutableAttributedString(
             string: "●",
             attributes: [.foregroundColor: color, .font: NSFont.systemFont(ofSize: 15, weight: .bold)]
         )
+        if isRecordingMeeting {
+            attributed.append(NSAttributedString(
+                string: " REC",
+                attributes: [.foregroundColor: NSColor.systemRed, .font: NSFont.systemFont(ofSize: 11, weight: .bold)]
+            ))
+        }
+        statusItem.length = isRecordingMeeting ? NSStatusItem.variableLength : NSStatusItem.squareLength
         button.image = nil
         button.attributedTitle = attributed
         button.toolTip = "ActivityTracker — \(status.rawValue)"
+    }
+
+    @objc private func toggleMeetingRecording() {
+        if isRecordingMeeting { MeetingNotes.shared.stop() } else { MeetingNotes.shared.start() }
     }
 
     @objc private func togglePause() {

@@ -3,9 +3,9 @@ import Security
 
 /// Stores the SMTP app password in the user's login Keychain (never in UserDefaults).
 enum PasswordStore {
-    private static let service = "com.ankit.activitytracker.smtp"
+    private static let defaultService = "com.ankit.activitytracker.smtp"
 
-    static func load(account: String) -> String? {
+    static func load(account: String, service: String = defaultService) -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -19,7 +19,7 @@ enum PasswordStore {
         return String(data: data, encoding: .utf8)
     }
 
-    static func save(_ password: String, account: String) {
+    static func save(_ password: String, account: String, service: String = defaultService) {
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -91,7 +91,10 @@ enum EmailSender {
         mime += "--\(alt)--\r\n\r\n"
 
         mime += "--\(mixed)\r\n"
-        mime += "Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; name=\"\(attachment.lastPathComponent)\"\r\n"
+        let contentType = attachment.pathExtension.lowercased() == "txt"
+            ? "text/plain; charset=UTF-8"
+            : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        mime += "Content-Type: \(contentType); name=\"\(attachment.lastPathComponent)\"\r\n"
         mime += "Content-Transfer-Encoding: base64\r\n"
         mime += "Content-Disposition: attachment; filename=\"\(attachment.lastPathComponent)\"\r\n\r\n"
         mime += wrapBase64(data) + "\r\n--\(mixed)--\r\n"

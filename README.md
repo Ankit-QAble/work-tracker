@@ -197,6 +197,22 @@ the app (which starts at login) sends it each morning, catching up after sleep.
 If sign-in is rejected, your organisation may have disabled "Authenticated
 SMTP" for the mailbox — ask your IT admin to enable it.
 
+## Meeting recording & minutes
+
+Menu bar → **Record Meeting** (or Settings → **Meeting Notes**). It records the
+meeting's audio (whatever plays on this Mac — Teams, Meet, Zoom) plus your
+microphone if one is connected, transcribes on-device with Apple's speech
+recognition, and has Claude write the Minutes of Meeting. When you stop, the
+meeting's folder opens with `meeting-audio.m4a`, `transcript.txt` and `mom.md`.
+
+- **Dictation must be on** (System Settings → Keyboard → Dictation), or Apple's
+  recognizer refuses to run. Audio is still saved; use *Transcribe again* later.
+- **Claude access:** paste an API key, *or* leave it empty to use the `claude`
+  command-line tool signed in on this Mac (your Claude plan), *or* press
+  *Copy prompt* and paste it into the Claude app.
+- A Mac mini has no built-in microphone — connect one to capture people talking
+  in the room. Only transcript text is sent to Claude, never audio.
+
 ## Permissions
 
 The app needs, and gracefully degrades without, four permissions:

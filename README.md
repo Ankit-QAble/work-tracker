@@ -35,23 +35,67 @@ no networking. All data lives on disk under
 - Built with Swift Package Manager — **no Xcode.app required** (Command Line
   Tools are enough), since the app is assembled into a `.app` bundle by hand.
 
-## Download
+## Install & set up (step by step)
 
-Prebuilt `.dmg` releases are published at
-[github.com/Ankit-QAble/work-tracker/releases](https://github.com/Ankit-QAble/work-tracker/releases) —
-download the latest one, open it, and drag ActivityTracker into
-Applications.
+### 1. Download
 
-**This build is not notarized** (no paid Apple Developer account involved).
-macOS Gatekeeper will refuse to open it normally the first time — right-click
-(or Control-click) the app in Applications and choose **Open**, then confirm
-in the dialog that appears. You only need to do this once; after that it
-opens normally. If you don't see an "Open" option there, it's under
-**System Settings → Privacy & Security → "ActivityTracker was blocked" → Open Anyway**.
+Get the latest `.dmg` from
+[github.com/Ankit-QAble/work-tracker/releases](https://github.com/Ankit-QAble/work-tracker/releases),
+open it, and **drag ActivityTracker into the Applications folder**.
 
-Prefer to build from source instead? See below — it's not required, but
-useful if you want the very latest unreleased changes or want to read/modify
-the code.
+### 2. Open it the first time (macOS security warning)
+
+The app is not notarized (that needs a paid Apple Developer account), so macOS
+shows *"Apple could not verify ActivityTracker is free of malware"*. It is safe
+to override — you only do this once:
+
+1. Open **Applications** and double-click **ActivityTracker**.
+2. In the warning, click **Done** (not "Move to Trash").
+3. Open **System Settings → Privacy & Security**, scroll to the bottom.
+4. Next to *"ActivityTracker was blocked to protect your Mac"* click
+   **Open Anyway**, then enter your password / Touch ID and click **Open**.
+
+On macOS 14 and older you can instead right-click the app → **Open** → **Open**.
+Still blocked? Run this in Terminal, then open the app again:
+
+```bash
+xattr -cr /Applications/ActivityTracker.app
+```
+
+### 3. Find the app
+
+ActivityTracker has no Dock icon. Look for its **colored dot in the menu bar**
+(top-right, near the clock). Click it for Pause/Resume, Dashboard and Settings.
+
+### 4. Give it permissions
+
+macOS blocks features until you allow them. The easy way:
+
+1. Click the menu bar dot → **Settings… → Permissions**.
+2. Click **Grant…** next to each permission you want. System Settings opens on
+   the right page.
+3. Switch **ActivityTracker** ON in the list. If it isn't listed, click the
+   **+** button, choose ActivityTracker from Applications, and click Open.
+   macOS may ask for your password.
+4. If macOS says *"Quit & Reopen"*, click it. Otherwise **quit ActivityTracker
+   from the menu bar and open it again** — most permissions only apply after a
+   restart.
+5. Back in Settings → Permissions, click **Recheck** — each row should say
+   *Granted*.
+
+| Permission | Where in System Settings | What it enables |
+|---|---|---|
+| Accessibility | Privacy & Security → Accessibility | Window titles, meeting detection |
+| Input Monitoring | Privacy & Security → Input Monitoring | Activity score (event counts only — never what you type) |
+| Automation | Privacy & Security → Automation → ActivityTracker → Google Chrome | Browser tab URL/title (macOS asks by itself the first time Chrome is tracked) |
+| Screen Recording | Privacy & Security → Screen & System Audio Recording | Optional screenshots (off by default) |
+
+You can skip any you don't need — that feature just stays empty.
+
+### 5. Start at login
+
+Enabled automatically on first launch. Turn it off any time in
+**Settings → General → Launch ActivityTracker at login**.
 
 ## Running this on your own Mac
 
@@ -139,6 +183,19 @@ git tag v<version> && git push origin v<version>
 gh release create v<version> dist/ActivityTracker-<version>.dmg \
   --title "ActivityTracker v<version>" --notes "..."
 ```
+
+## Email reports
+
+**Settings → Email Report** emails a day's tracking data as an Excel file
+(Summary, Apps, Websites, Timeline, Meetings) through your Microsoft
+(Outlook / Microsoft 365) mailbox. Enter *From*, *To* and an
+[app password](https://support.microsoft.com/account-billing/manage-app-passwords-for-two-step-verification-d6dc8c6d-4bf7-4851-ad95-6d07799387e4)
+(kept in the macOS Keychain), pick a date, and click **Send Report**.
+
+Turn on **Send yesterday's report automatically every day** and choose a time;
+the app (which starts at login) sends it each morning, catching up after sleep.
+If sign-in is rejected, your organisation may have disabled "Authenticated
+SMTP" for the mailbox — ask your IT admin to enable it.
 
 ## Permissions
 

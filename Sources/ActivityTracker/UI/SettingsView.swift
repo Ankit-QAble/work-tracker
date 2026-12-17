@@ -6,6 +6,7 @@ import CoreGraphics
 private enum SettingsSection: String, CaseIterable, Identifiable {
     case general = "General"
     case screenshots = "Screenshots"
+    case email = "Email Report"
     case excludedApps = "Excluded Apps"
     case permissions = "Permissions"
 
@@ -15,6 +16,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "slider.horizontal.3"
         case .screenshots: return "camera.viewfinder"
+        case .email: return "envelope"
         case .excludedApps: return "eye.slash"
         case .permissions: return "lock.shield"
         }
@@ -38,6 +40,7 @@ struct SettingsView: View {
                     switch selection ?? .general {
                     case .general: GeneralSettingsPane()
                     case .screenshots: ScreenshotSettingsPane()
+                    case .email: EmailReportPane()
                     case .excludedApps: ExcludedAppsPane()
                     case .permissions: PermissionsPane()
                     }
@@ -47,7 +50,7 @@ struct SettingsView: View {
             }
             .navigationTitle(selection?.rawValue ?? "Settings")
         }
-        .frame(width: 620, height: 460)
+        .frame(width: 620, height: 520)
     }
 }
 
@@ -245,15 +248,168 @@ private struct ExcludedAppsPane: View {
     }
 }
 
+private struct EmailReportPane: View {
+    @AppStorage("emailReportFrom") private var from: String = ""
+    @AppStorage("emailReportTo") private var to: String = ""
+    @State private var password: String = ""
+    @State private var day: Date = Date()
+    @State private var isSending = false
+    @State private var statusText: String?
+    @State private var statusIsError = false
+    @ObservedObject private var scheduler = ReportScheduler.shared
+
+    private var scheduleTime: Binding<Date> {
+        Binding(
+            get: { Calendar.current.date(bySettingHour: scheduler.hour, minute: scheduler.minute, second: 0, of: Date()) ?? Date() },
+            set: {
+                let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                scheduler.hour = c.hour ?? 9
+                scheduler.minute = c.minute ?? 0
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var scheduleSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Send yesterday's report automatically every day", isOn: $scheduler.enabled)
+                .toggleStyle(.switch)
+            HStack {
+                Text("Send at").font(.system(size: 12))
+                DatePicker("", selection: scheduleTime, displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+                    .disabled(!scheduler.enabled)
+            }
+            Text("ActivityTracker must be running (it starts at login). If your Mac is asleep at that time, the report goes out as soon as it wakes.")
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+            if !scheduler.lastStatus.isEmpty {
+                Text("Last automatic run: \(scheduler.lastStatus)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "Email Daily Report", systemImage: "envelope")
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Sends one day's tracking details as an Excel file, using your Microsoft (Outlook / Microsoft 365) mailbox. Only the Excel file leaves this Mac, straight to Microsoft's mail server.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+
+                field("From (your Microsoft email)") {
+                    TextField("you@company.com", text: $from).textFieldStyle(.roundedBorder)
+                }
+                field("To (comma-separate for several)") {
+                    TextField("manager@company.com", text: $to).textFieldStyle(.roundedBorder)
+                }
+                field("App password") {
+                    SecureField("16-character app password", text: $password).textFieldStyle(.roundedBorder)
+                }
+                Text("Stored in your Mac's Keychain, not in a file. Use an app password, not your normal login password: Microsoft account → Security → Advanced security options → App passwords (needs two-step verification on).")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+
+                Divider()
+
+                scheduleSection
+
+                Divider()
+
+                HStack {
+                    DatePicker("Report date", selection: $day, in: ...Date(), displayedComponents: .date)
+                        .datePickerStyle(.field)
+                    Spacer()
+                    Button {
+                        send()
+                    } label: {
+                        if isSending { ProgressView().controlSize(.small) } else { Text("Send Report") }
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isSending)
+                }
+                Text("Pick today or any earlier date. Future dates have no data yet.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+
+                if let statusText {
+                    Label(statusText, systemImage: statusIsError ? "xmark.octagon.fill" : "checkmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(statusIsError ? .red : .green)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .card()
+        }
+        .onAppear { password = PasswordStore.load(account: from) ?? "" }
+        .onChange(of: password) { _, newValue in
+            let account = from.trimmingCharacters(in: .whitespaces)
+            if !account.isEmpty { PasswordStore.save(newValue.replacingOccurrences(of: " ", with: ""), account: account) }
+        }
+    }
+
+    @ViewBuilder
+    private func field(_ label: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+            content()
+        }
+    }
+
+    private func fail(_ message: String) {
+        statusText = message
+        statusIsError = true
+    }
+
+    private func send() {
+        let sender = from.trimmingCharacters(in: .whitespaces)
+        let recipients = EmailSender.recipients(from: to)
+        let pass = password.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: " ", with: "")
+        statusText = nil
+
+        guard EmailSender.isValidAddress(sender) else { return fail("Enter a valid From email address.") }
+        guard !recipients.isEmpty, recipients.allSatisfy(EmailSender.isValidAddress) else { return fail("Enter at least one valid To email address.") }
+        guard !pass.isEmpty else { return fail("Enter your app password.") }
+
+        PasswordStore.save(pass, account: sender)
+        let reportDay = day
+        isSending = true
+        statusText = "Building report and sending…"
+        statusIsError = false
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result {
+                try ReportMailer.sendReport(for: reportDay, from: sender, to: recipients, appPassword: pass, automatic: false)
+            }
+            DispatchQueue.main.async {
+                isSending = false
+                switch result {
+                case .success(.sent):
+                    statusText = "Sent the \(DailyReport.dayString(reportDay)) report to \(recipients.joined(separator: ", "))."
+                    statusIsError = false
+                case .success(.noData):
+                    fail("There is no tracked activity for \(DailyReport.dayString(reportDay)), so nothing was sent.")
+                case .failure(let error):
+                    fail(error.localizedDescription)
+                }
+            }
+        }
+    }
+}
+
 private struct PermissionsPane: View {
     @State private var accessibilityGranted = AXIsProcessTrusted()
+    @State private var inputMonitoringGranted = CGPreflightListenEventAccess()
     @State private var screenRecordingGranted = CGPreflightScreenCaptureAccess()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "System Permissions", systemImage: "lock.shield")
             VStack(alignment: .leading, spacing: 14) {
-                Text("Each feature below needs a one-time grant in System Settings — on THIS Mac specifically. Permissions don't transfer with the code: if a teammate builds and runs this on their own machine, they need to grant these separately, or that feature will silently do nothing for them.")
+                Text("macOS needs your OK before ActivityTracker can see window titles, count activity, or read browser tabs. For each feature you want: click its button, then switch ActivityTracker ON in the list that opens. Quit and reopen the app afterwards.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
 
@@ -261,19 +417,44 @@ private struct PermissionsPane: View {
                     icon: "accessibility",
                     name: "Accessibility",
                     detail: "Window titles for non-browser apps; meeting detection",
-                    status: accessibilityGranted ? .granted : .notGranted
+                    status: accessibilityGranted ? .granted : .notGranted,
+                    actionTitle: "Grant…",
+                    action: {
+                        WindowTitleTracker.requestAccessibilityPermissionIfNeeded()
+                        openPane("Privacy_Accessibility")
+                    }
                 )
-                PermissionRow(icon: "keyboard", name: "Input Monitoring", detail: "Per-minute activity score", status: .unknown(
-                    "No reliable way to check this without attempting it. If the Dashboard's activity score stays 0 despite typing/clicking, this is likely the cause."
-                ))
-                PermissionRow(icon: "safari", name: "Automation (Chrome)", detail: "Browser tab URL & title", status: .unknown(
-                    "No reliable way to check this without attempting it. If Chrome time shows with no domain breakdown, this is likely the cause."
-                ))
+                PermissionRow(
+                    icon: "keyboard",
+                    name: "Input Monitoring",
+                    detail: "Per-minute activity score (counts events only, never what you type)",
+                    status: inputMonitoringGranted ? .granted : .notGranted,
+                    actionTitle: "Grant…",
+                    action: {
+                        _ = CGRequestListenEventAccess()
+                        openPane("Privacy_ListenEvent")
+                    }
+                )
+                PermissionRow(
+                    icon: "safari",
+                    name: "Automation (Chrome)",
+                    detail: "Browser tab URL & title",
+                    status: .unknown(
+                        "macOS asks automatically the first time Chrome is in front while tracking. If you clicked Don't Allow, switch ActivityTracker → Google Chrome ON here."
+                    ),
+                    actionTitle: "Open…",
+                    action: { openPane("Privacy_Automation") }
+                )
                 PermissionRow(
                     icon: "camera",
                     name: "Screen Recording",
                     detail: "Optional periodic screenshots",
-                    status: screenRecordingGranted ? .granted : .notGranted
+                    status: screenRecordingGranted ? .granted : .notGranted,
+                    actionTitle: "Grant…",
+                    action: {
+                        _ = CGRequestScreenCaptureAccess()
+                        openPane("Privacy_ScreenCapture")
+                    }
                 )
 
                 HStack {
@@ -282,14 +463,24 @@ private struct PermissionsPane: View {
                             NSWorkspace.shared.open(url)
                         }
                     }
-                    Button("Recheck") {
-                        accessibilityGranted = AXIsProcessTrusted()
-                        screenRecordingGranted = CGPreflightScreenCaptureAccess()
-                    }
+                    Button("Recheck") { recheck() }
                 }
                 .padding(.top, 4)
             }
             .card()
+        }
+        .onAppear(perform: recheck)
+    }
+
+    private func recheck() {
+        accessibilityGranted = AXIsProcessTrusted()
+        inputMonitoringGranted = CGPreflightListenEventAccess()
+        screenRecordingGranted = CGPreflightScreenCaptureAccess()
+    }
+
+    private func openPane(_ anchor: String) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") {
+            NSWorkspace.shared.open(url)
         }
     }
 }
@@ -305,6 +496,8 @@ private struct PermissionRow: View {
     let name: String
     let detail: String
     var status: PermissionStatus? = nil
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 10) {
@@ -325,6 +518,9 @@ private struct PermissionRow: View {
                 }
             }
             Spacer()
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+            }
         }
     }
 

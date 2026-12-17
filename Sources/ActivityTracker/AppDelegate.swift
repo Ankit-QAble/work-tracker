@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menuBarController.setup()
         TrackingCoordinator.shared.start()
+        ReportScheduler.shared.start()
 
         Log.info("ActivityTracker launched. Data directory: \(DatabaseManager.appSupportDirectory.path)")
     }

@@ -33,7 +33,11 @@ enum LocalClaude {
             DispatchQueue.global(qos: .userInitiated).async {
                 let proc = Process()
                 proc.executableURL = exe
-                proc.arguments = ["-p", "--output-format", "text", "--no-session-persistence", "--system-prompt", system]
+                // `--tools ""` turns off every built-in tool. This call only summarises text, and the
+                // transcript contains whatever the other participants said — untrusted input that
+                // the full Claude Code agent (file access, shell) has no business acting on.
+                proc.arguments = ["-p", "--output-format", "text", "--no-session-persistence",
+                                  "--tools", "", "--system-prompt", system]
                 proc.currentDirectoryURL = FileManager.default.temporaryDirectory
                 let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
                 proc.standardInput = stdin
@@ -54,16 +58,31 @@ enum LocalClaude {
 
                 let text = (String(data: out, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 let errText = (String(data: err, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                if text.localizedCaseInsensitiveContains("not logged in") || errText.localizedCaseInsensitiveContains("not logged in")
-                    || text.localizedCaseInsensitiveContains("/login") {
-                    return cont.resume(throwing: ClaudeClient.ClaudeError(message: notSignedInMessage))
-                }
-                guard proc.terminationStatus == 0, !text.isEmpty else {
-                    let detail = errText.isEmpty ? "exit code \(proc.terminationStatus)" : String(errText.prefix(300))
-                    return cont.resume(throwing: ClaudeClient.ClaudeError(message: "Local Claude failed: \(detail)"))
-                }
-                cont.resume(returning: text)
+                cont.resume(with: Result { try interpret(text: text, errText: errText, status: proc.terminationStatus) })
             }
         }
+    }
+
+    /// Turns the CLI's raw result into the minutes text or a user-facing error.
+    ///
+    /// The "not signed in" phrases are only trusted when the run failed or produced a short
+    /// notice. A real set of minutes is long, and can legitimately contain "/login" or
+    /// "not logged in" (e.g. a meeting about a login page) — those must never be mistaken
+    /// for the CLI asking the user to sign in.
+    static func interpret(text: String, errText: String, status: Int32) throws -> String {
+        let failed = status != 0 || text.isEmpty
+        if failed || text.count < 300,
+           signalsSignedOut(text) || signalsSignedOut(errText) {
+            throw ClaudeClient.ClaudeError(message: notSignedInMessage)
+        }
+        guard !failed else {
+            let detail = errText.isEmpty ? "exit code \(status)" : String(errText.prefix(300))
+            throw ClaudeClient.ClaudeError(message: "Local Claude failed: \(detail)")
+        }
+        return text
+    }
+
+    private static func signalsSignedOut(_ s: String) -> Bool {
+        s.localizedCaseInsensitiveContains("not logged in") || s.localizedCaseInsensitiveContains("/login")
     }
 }

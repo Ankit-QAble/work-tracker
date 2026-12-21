@@ -3,8 +3,8 @@
 A native macOS menu bar app for personal, single-user activity tracking (à la
 Hubstaff/RescueTime) with no cloud backend and no accounts. All tracking data
 lives on disk under `~/Library/Application Support/ActivityTracker/`. The app
-only uses the network for two optional features you set up yourself — emailed
-reports and AI-written meeting minutes; see [Privacy](#privacy-what-stays-on-your-mac-and-what-doesnt).
+only uses the network for one optional feature you set up yourself — emailed
+reports; see [Privacy](#privacy-what-stays-on-your-mac-and-what-doesnt).
 
 ## Features
 
@@ -29,10 +29,8 @@ reports and AI-written meeting minutes; see [Privacy](#privacy-what-stays-on-you
 - CSV export (day/week/month) for spreadsheet analysis
 - Optional emailed Excel reports, including a daily automatic send (see
   "Email reports")
-- Optional meeting recording with on-device-where-possible transcription and
-  Claude-written minutes (see "Meeting recording & minutes")
 - Launch at login (on by default on first run; toggle in Settings)
-- Menu bar controls: pause/resume, record meeting, open dashboard, settings, quit
+- Menu bar controls: pause/resume, open dashboard, settings, quit
 
 ## Tech stack
 
@@ -203,49 +201,19 @@ the app (which starts at login) sends it each morning, catching up after sleep.
 If sign-in is rejected, your organisation may have disabled "Authenticated
 SMTP" for the mailbox — ask your IT admin to enable it.
 
-## Meeting recording & minutes
-
-Menu bar → **Record Meeting** (or Settings → **Meeting Notes**). It records the
-meeting's audio (whatever plays on this Mac — Teams, Meet, Zoom) plus your
-microphone if one is connected, transcribes it with Apple's speech recognition
-(on this Mac where supported — see Privacy), and has Claude write the Minutes
-of Meeting. When you stop, the
-meeting's folder opens with `meeting-audio.m4a`, `transcript.txt` and `mom.md`.
-
-- **Dictation must be on** (System Settings → Keyboard → Dictation), or Apple's
-  recognizer refuses to run. Audio is still saved; use *Transcribe again* later.
-- **Claude access:** paste an API key, *or* leave it empty to use the `claude`
-  command-line tool signed in on this Mac (your Claude plan), *or* press
-  *Copy prompt* and paste it into the Claude app.
-- A Mac mini has no built-in microphone — connect one to capture people talking
-  in the room. Only transcript text is sent to Claude, never audio.
-- **Recording captures other people's voices.** Rules on recording calls differ
-  by country and company — tell participants, and get their consent where it's
-  required, before you press Record.
-
 ## Privacy: what stays on your Mac, and what doesn't
 
 Tracking itself is entirely local. App and website activity, window titles,
-activity scores, screenshots and meeting recordings are stored on this Mac and
-the app never uploads them on its own. There is no analytics or telemetry.
+activity scores and screenshots are stored on this Mac and the app never
+uploads them on its own. There is no analytics or telemetry.
 
-Only two features send anything off the Mac, and only after you set them up:
+Only one feature sends anything off the Mac, and only after you set it up:
 
 | Feature | What leaves your Mac | Where it goes |
 |---|---|---|
 | Email reports | The day's Excel report (apps, websites, timeline, meetings) as an attachment | Microsoft's mail servers (Outlook / Microsoft 365 SMTP), to the addresses you enter |
-| Meeting minutes | The meeting **transcript text** (never the audio), plus the name and context you typed in Settings | Anthropic — directly with an API key, or via the `claude` command-line tool signed in on this Mac |
 
-Notes:
-
-- *Copy prompt* sends nothing; you paste the prompt into the Claude app yourself.
-- Transcription uses Apple's speech recognition, which runs on-device when your
-  Mac and language support it. Where they don't, macOS falls back to Apple's
-  servers, which would mean the audio itself is processed by Apple.
-- The API key and email app password are kept in the macOS Keychain.
-- When the minutes are written through the `claude` command-line tool, the app
-  turns off all of its tools (file access, shell), since the transcript contains
-  whatever other people said.
+The email app password is kept in the macOS Keychain.
 
 ## Permissions
 
@@ -366,4 +334,4 @@ feedback would help most.
 
 No cloud sync, no accounts, no multi-user support, no analytics or telemetry,
 no keystroke content logging (event counts only), no App Store distribution.
-The only network use is the two optional features listed under Privacy.
+The only network use is the optional email reports described under Privacy.

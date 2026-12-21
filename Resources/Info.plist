@@ -9,9 +9,9 @@
     <key>CFBundleIdentifier</key>
     <string>com.ankit.activitytracker</string>
     <key>CFBundleVersion</key>
-    <string>4</string>
+    <string>5</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.3</string>
+    <string>1.0.4</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleExecutable</key>
@@ -30,9 +30,5 @@
     <string>ActivityTracker can optionally take periodic screenshots for your own review. This feature is off by default and, when enabled, screenshots are stored only on this Mac.</string>
     <key>NSInputMonitoringUsageDescription</key>
     <string>ActivityTracker counts keyboard/mouse events (never their content) to compute a per-minute activity score.</string>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>ActivityTracker records your microphone, only while you are recording a meeting, so it can write the meeting minutes.</string>
-    <key>NSSpeechRecognitionUsageDescription</key>
-    <string>ActivityTracker transcribes your recorded meetings on this Mac so it can write the meeting minutes.</string>
 </dict>
 </plist>

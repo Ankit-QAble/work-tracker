@@ -91,9 +91,7 @@ enum EmailSender {
         mime += "--\(alt)--\r\n\r\n"
 
         mime += "--\(mixed)\r\n"
-        let contentType = attachment.pathExtension.lowercased() == "txt"
-            ? "text/plain; charset=UTF-8"
-            : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        let contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         mime += "Content-Type: \(contentType); name=\"\(attachment.lastPathComponent)\"\r\n"
         mime += "Content-Transfer-Encoding: base64\r\n"
         mime += "Content-Disposition: attachment; filename=\"\(attachment.lastPathComponent)\"\r\n\r\n"
